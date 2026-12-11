@@ -1,0 +1,95 @@
+services:
+  mailserver:
+    image: ghcr.io/docker-mailserver/docker-mailserver:latest
+    hostname: ${MAIL_HOSTNAME}
+    env_file: .env
+
+    # ports:
+    #   - "25:25"
+    #   - "465:465"
+    #   - "587:587"
+    #   - "993:993"
+
+    volumes:
+      - mail_data:/var/mail/
+      - mail_state:/var/mail-state/
+      - mail_logs:/var/log/mail/
+      - mail_config:/tmp/docker-mailserver/
+      - /home/nva/docker-init/mail-certs:/tmp/dms-certs:ro
+
+    cap_add:
+      - NET_ADMIN
+
+    networks:
+      - web
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+
+      # SMTP 25
+      - "traefik.tcp.routers.mail-smtp.rule=HostSNI(`*`)"
+      - "traefik.tcp.routers.mail-smtp.entrypoints=mail-smtp"
+      - "traefik.tcp.routers.mail-smtp.service=mail-smtp"
+      - "traefik.tcp.services.mail-smtp.loadbalancer.server.port=25"
+
+      # Submission 587
+      - "traefik.tcp.routers.mail-submission.rule=HostSNI(`*`)"
+      - "traefik.tcp.routers.mail-submission.entrypoints=mail-submission"
+      - "traefik.tcp.routers.mail-submission.service=mail-submission"
+      - "traefik.tcp.services.mail-submission.loadbalancer.server.port=587"
+
+      # SMTPS 465
+      - "traefik.tcp.routers.mail-smtps.rule=HostSNI(`mail.pexam.io.vn`)"
+      - "traefik.tcp.routers.mail-smtps.entrypoints=mail-smtps"
+      - "traefik.tcp.routers.mail-smtps.tls.passthrough=true"
+      - "traefik.tcp.routers.mail-smtps.service=mail-smtps"
+      - "traefik.tcp.services.mail-smtps.loadbalancer.server.port=465"
+
+      # IMAPS 993
+      - "traefik.tcp.routers.mail-imaps.rule=HostSNI(`mail.pexam.io.vn`)"
+      - "traefik.tcp.routers.mail-imaps.entrypoints=mail-imaps"
+      - "traefik.tcp.routers.mail-imaps.tls.passthrough=true"
+      - "traefik.tcp.routers.mail-imaps.service=mail-imaps"
+      - "traefik.tcp.services.mail-imaps.loadbalancer.server.port=993"
+
+    restart: unless-stopped
+    stop_grace_period: 1m
+
+
+  snappymail:
+    image: ghcr.io/the-djmaze/snappymail:latest
+    restart: unless-stopped
+
+    volumes:
+      - snappymail_data:/var/lib/snappymail/_data_
+
+    networks:
+      - web
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+
+      - "traefik.http.routers.webmail.rule=Host(`webmail.pexam.io.vn`)"
+      - "traefik.http.routers.webmail.entrypoints=websecure"
+      - "traefik.http.routers.webmail.tls=true"
+      - "traefik.http.routers.webmail.tls.certresolver=le"
+
+      # Cấp chứng chỉ cho cả mail và webmail
+      - "traefik.http.routers.webmail.tls.domains[0].main=mail.pexam.io.vn"
+      - "traefik.http.routers.webmail.tls.domains[0].sans=webmail.pexam.io.vn"
+
+      - "traefik.http.services.webmail.loadbalancer.server.port=8888"
+
+
+volumes:
+  mail_data:
+  mail_state:
+  mail_logs:
+  mail_config:
+  snappymail_data:
+
+networks:
+  web:
+    external: true
