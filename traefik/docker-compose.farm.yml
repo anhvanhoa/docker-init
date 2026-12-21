@@ -1,0 +1,49 @@
+# Traefik cho farm zero-downtime (blue/green). Thay thế docker-compose.yml, KHÔNG chạy song song
+# (cùng container_name/cổng 80,443). Khác bản gốc:
+#   - thêm file provider đọc ./dynamic (deploy.sh ghi farm.yml vào đây)
+#   - join thêm sf_network để gọi được api-gateway-<slot> và web-<slot>
+# Áp dụng: docker compose -f docker-compose.yml down && docker compose -f docker-compose.farm.yml up -d
+services:
+  traefik:
+    image: traefik:v3.7.1
+    container_name: traefik
+    restart: always
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--providers.file.watch=true"
+
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+
+      - "--certificatesresolvers.le.acme.email=your-email@gmail.com"
+      - "--certificatesresolvers.le.acme.storage=/letsencrypt/acme.json"
+      - "--certificatesresolvers.le.acme.httpchallenge=true"
+      - "--certificatesresolvers.le.acme.httpchallenge.entrypoint=web"
+
+      - "--log.level=DEBUG"
+      - "--accesslog=true"
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      - "./letsencrypt:/letsencrypt"
+      - "./dynamic:/etc/traefik/dynamic:ro"
+
+    networks:
+      - web
+      - sf_network
+
+networks:
+  web:
+    external: true
+  sf_network:
+    external: true
