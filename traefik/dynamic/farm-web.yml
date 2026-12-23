@@ -1,0 +1,14 @@
+# Web của farm chạy trên máy cá nhân (Dokploy), VPS giữ chứng chỉ và chuyển tiếp qua Tailscale.
+http:
+  routers:
+    farm-web:
+      rule: Host(`f.pexam.io.vn`)
+      entryPoints: [websecure]
+      service: farm-web
+      tls:
+        certResolver: le
+  services:
+    farm-web:
+      loadBalancer:
+        servers:
+          - url: http://100.64.0.2:80

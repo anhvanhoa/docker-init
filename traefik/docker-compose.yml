@@ -7,13 +7,17 @@ services:
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
 
+      # Route tới máy ngoài VPS (không có label Docker): khai báo trong ./dynamic
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--providers.file.watch=true"
+
       - "--entrypoints.web.address=:80"
       - "--entrypoints.websecure.address=:443"
 
       - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
       - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
 
-      - "--certificatesresolvers.le.acme.email=your-email@gmail.com"
+      - "--certificatesresolvers.le.acme.email=admin@pexam.io.vn"
       - "--certificatesresolvers.le.acme.storage=/letsencrypt/acme.json"
       - "--certificatesresolvers.le.acme.httpchallenge=true"
       - "--certificatesresolvers.le.acme.httpchallenge.entrypoint=web"
@@ -21,13 +25,24 @@ services:
       - "--log.level=DEBUG"
       - "--accesslog=true"
 
+      # Cổng mail (router TCP khai báo bằng label trong ../mailserver)
+      - "--entrypoints.mail-smtp.address=:25"
+      - "--entrypoints.mail-submission.address=:587"
+      - "--entrypoints.mail-smtps.address=:465"
+      - "--entrypoints.mail-imaps.address=:993"
+
     ports:
       - "80:80"
       - "443:443"
+      - "25:25"
+      - "465:465"
+      - "587:587"
+      - "993:993"
 
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
       - "./letsencrypt:/letsencrypt"
+      - "./dynamic:/etc/traefik/dynamic:ro"
 
     networks:
       - web
