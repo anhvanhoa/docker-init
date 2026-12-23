@@ -1,0 +1,55 @@
+services:
+  headscale:
+    image: headscale/headscale:0.29.9
+    container_name: headscale
+    restart: unless-stopped
+    command: serve
+
+    volumes:
+      - /opt/headscale/config:/etc/headscale
+      - /opt/headscale/data:/var/lib/headscale
+
+    networks:
+      - web
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      - traefik.http.routers.headscale.rule=Host(`vpn.pexam.io.vn`)
+      - traefik.http.routers.headscale.entrypoints=websecure
+      - traefik.http.routers.headscale.tls=true
+      - traefik.http.routers.headscale.tls.certresolver=le
+      - traefik.http.services.headscale.loadbalancer.server.port=8080
+
+  # Đưa chính VPS vào tailnet
+  tailscale:
+    image: tailscale/tailscale:v1.104.7
+    container_name: tailscale
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - headscale
+
+    environment:
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+      TS_HOSTNAME: vps-main
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_EXTRA_ARGS: "--login-server=https://vpn.pexam.io.vn --accept-dns=false"
+
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+
+    devices:
+      - /dev/net/tun:/dev/net/tun
+
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+
+networks:
+  web:
+    external: true
+
+volumes:
+  tailscale-state:
