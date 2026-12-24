@@ -1,0 +1,15 @@
+# Tín hiệu (wss) của LiveKit farm: LiveKit chạy trên máy cá nhân (Dokploy), VPS giữ chứng chỉ và chuyển tiếp qua Tailscale.
+# Âm thanh (7881/tcp, 7882/udp) không đi qua Traefik: xem ../livekit-forward.sh.
+http:
+  routers:
+    farm-livekit:
+      rule: Host(`livekit.pexam.io.vn`)
+      entryPoints: [websecure]
+      service: farm-livekit
+      tls:
+        certResolver: le
+  services:
+    farm-livekit:
+      loadBalancer:
+        servers:
+          - url: http://100.64.0.2:80
